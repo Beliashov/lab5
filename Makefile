@@ -1,19 +1,11 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -std=c11
+CFLAGS = -Wall -Wextra -std=c99
 
-TARGET = optics_shop
-SRCS = main.c catalog.c
-OBJS = $(SRCS:.c=.o)
-
-all: $(TARGET)
-
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $(TARGET) $(OBJS)
-
-%.o: %.c catalog.h
-	$(CC) $(CFLAGS) -c $< -o $@
+lab5: main.c catalog.c catalog.h
+	$(CC) $(CFLAGS) main.c catalog.c -o lab5
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f lab5
 
-.PHONY: all clean
+.PHONY: clean
+
