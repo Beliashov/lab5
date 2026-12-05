@@ -1,204 +1,130 @@
+#include "catalog.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "catalog.h"
 
-int appendCatalog(Catalog *list, Glasses item) {
-    Node *node = malloc(sizeof(Node));
+void catalog_init(Catalog *catalog) {
+    catalog->first = NULL;
+    catalog->last = NULL;
+    catalog->n = 0;
+}
+
+void catalog_free(Catalog *catalog) {
+    Glasses *current = catalog->first;
+    while (current != NULL) {
+        Glasses *next = current->next;
+        free(current);
+        current = next;
+    }
+    catalog_init(catalog);
+}
+
+static int valid_data(int id, const char *name, double price,
+                      const char *type) {
+    return id > 0 && name && *name && strlen(name) < TEXT_SIZE &&
+           type && *type && strlen(type) < TEXT_SIZE &&
+           isfinite(price) && price >= 0.0;
+}
+
+const Glasses *catalog_find_id(const Catalog *catalog, int id) {
+    for (const Glasses *p = catalog->first; p != NULL; p = p->next) {
+        if (p->id == id) return p;
+    }
+    return NULL;
+}
+
+int catalog_add(Catalog *catalog, int id, const char *name,
+                double price, const char *type) {
+    if (!valid_data(id, name, price, type) || catalog_find_id(catalog, id))
+        return 0;
+    Glasses *node = calloc(1, sizeof *node);
     if (node == NULL) return 0;
-
-    node->item = item;
+    node->id = id;
+    strcpy(node->name, name);
+    node->price = price;
+    strcpy(node->type, type);
     node->next = NULL;
-
-    if (list->first == NULL) {
-        list->first = node;
-    } else {
-        list->last->next = node;
-    }
-    list->last = node;
-    list->n++;
+    if (catalog->last != NULL)
+        catalog->last->next = node;
+    else
+        catalog->first = node;
+    catalog->last = node;
+    ++catalog->n;
     return 1;
 }
 
-Node *getGlasses(Catalog *list, int index) {
-    if (index < 0 || index >= list->n) return NULL;
-
-    Node *current = list->first;
-    for (int i = 0; i < index; i++) {
+int catalog_delete(Catalog *catalog, int id) {
+    Glasses *prev = NULL;
+    Glasses *current = catalog->first;
+    while (current != NULL && current->id != id) {
+        prev = current;
         current = current->next;
     }
-    return current;
-}
-
-int delGlasses(Catalog *list, int index) {
-    if (index < 0 || index >= list->n) return 0;
-
-    Node *current = getGlasses(list, index);
-    Node *prev = getGlasses(list, index - 1);
-
-    if (prev == NULL) {
-        list->first = current->next;
-    } else {
+    if (current == NULL) return 0;
+    if (prev != NULL)
         prev->next = current->next;
-    }
-
-    if (current == list->last) {
-        list->last = prev;
-    }
+    else
+        catalog->first = current->next;
+    if (catalog->last == current)
+        catalog->last = prev;
     free(current);
-    list->n--;
+    --catalog->n;
     return 1;
 }
 
-void printGlasses(Glasses item, int index) {
-    printf("[%d] ID: %d | Название: %s | Цена: %.2f руб. | Тип: %s\n",
-           index, item.id, item.name, item.price, item.type);
+int catalog_edit(Catalog *catalog, int id, const char *name,
+                 double price, const char *type) {
+    if (!valid_data(id, name, price, type)) return 0;
+    for (Glasses *p = catalog->first; p != NULL; p = p->next) {
+        if (p->id == id) {
+            char new_name[TEXT_SIZE], new_type[TEXT_SIZE];
+            strcpy(new_name, name);
+            strcpy(new_type, type);
+            strcpy(p->name, new_name);
+            strcpy(p->type, new_type);
+            p->price = price;
+            return 1;
+        }
+    }
+    return 0;
 }
 
-void printCatalog(Catalog *list) {
-    if (list->first == NULL) {
-        puts("Каталог пуст.");
-    }
-    Node *current = list->first;
-    int i = 0;
-    while (current != NULL) {
-        printGlasses(current->item, i);
-        current = current->next;
-        i++;
-    }
+size_t catalog_count(const Catalog *catalog) {
+    return catalog->n;
 }
 
-void searchItem(Catalog *list, char name[], char type[]) {
-    Node *current = list->first;
-    int i = 0;
+static void print_item(const Glasses *p) {
+    printf("ID: %d | Название: %s | Цена: %.2f | Тип: %s\n",
+           p->id, p->name, p->price, p->type);
+}
+
+void catalog_print(const Catalog *catalog) {
+    if (catalog->first == NULL) puts("Каталог пуст.");
+    for (const Glasses *p = catalog->first; p != NULL; p = p->next)
+        print_item(p);
+}
+
+void catalog_search_name(const Catalog *catalog, const char *name) {
     int found = 0;
-    while (current != NULL) {
-        if (strcmp(current->item.name, name) == 0 &&
-            strcmp(current->item.type, type) == 0) {
-            printGlasses(current->item, i);
+    for (const Glasses *p = catalog->first; p != NULL; p = p->next) {
+        if (strstr(p->name, name)) {
+            print_item(p);
             found = 1;
         }
-        current = current->next;
-        i++;
     }
-    if (found == 0) puts("Товар не найден.");
+    if (!found) puts("Товары не найдены.");
 }
 
-void freeCatalog(Catalog *list) {
-    while (list->first != NULL) {
-        Node *temp = list->first;
-        list->first = temp->next;
-        free(temp);
-    }
-    list->last = NULL;
-    list->n = 0;
-}
-
-int saveToFile(Catalog *list, const char *filename) {
-    FILE *file = fopen(filename, "wb");
-    if (file == NULL) return 0;
-
-    if (fwrite(&list->n, sizeof(int), 1, file) != 1) {
-        fclose(file);
-        return 0;
-    }
-    Node *current = list->first;
-    while (current != NULL) {
-        if (fwrite(&current->item, sizeof(Glasses), 1, file) != 1) {
-            fclose(file);
-            return 0;
-        }
-        current = current->next;
-    }
-    return fclose(file) == 0;
-}
-
-int loadFromFile(Catalog *list, const char *filename) {
-    FILE *file = fopen(filename, "rb");
-    if (file == NULL) return 1;
-
-    int count;
-    if (fread(&count, sizeof(int), 1, file) != 1 || count < 0) {
-        fclose(file);
-        return 0;
-    }
-    if (count == 0) {
-        fclose(file);
-        return 1;
-    }
-
-    // Динамический массив нужен только для чтения базы из файла.
-    Glasses *items = malloc(count * sizeof(Glasses));
-    if (items == NULL) {
-        fclose(file);
-        return 0;
-    }
-    if (fread(items, sizeof(Glasses), count, file) != (size_t)count) {
-        free(items);
-        fclose(file);
-        return 0;
-    }
-    fclose(file);
-
-    // Переносим данные из массива в связный список.
-    for (int i = 0; i < count; i++) {
-        if (!appendCatalog(list, items[i])) {
-            free(items);
-            freeCatalog(list);
-            return 0;
+void catalog_search_type(const Catalog *catalog, const char *type) {
+    int found = 0;
+    for (const Glasses *p = catalog->first; p != NULL; p = p->next) {
+        if (strstr(p->type, type)) {
+            print_item(p);
+            found = 1;
         }
     }
-    free(items);
-    return 1;
+    if (!found) puts("Товары не найдены.");
 }
 
-void printMenu(void) {
-    puts("\n=== МАГАЗИН ОПТИКИ ===");
-    puts("1. Показать каталог");
-    puts("2. Добавить очки");
-    puts("3. Удалить очки");
-    puts("4. Узнать количество товаров");
-    puts("5. Найти очки по названию и типу");
-    puts("6. Редактировать очки");
-    puts("0. Выход");
-}
-
-void cleanInputBuffer(void) {
-    int c;
-    while ((c = getchar()) != '\n' && c != EOF) {
-    }
-}
-
-int readInt(const char *prompt, int *value) {
-    printf("%s", prompt);
-    int result = scanf("%d", value);
-    cleanInputBuffer();
-    return result == 1;
-}
-
-int readLine(const char *prompt, char text[], int size) {
-    printf("%s", prompt);
-    if (fgets(text, size, stdin) == NULL) return 0;
-    if (strchr(text, '\n') == NULL) {
-        cleanInputBuffer();
-        return 0;
-    }
-    text[strcspn(text, "\n")] = '\0';
-    return text[0] != '\0';
-}
-
-int readGlasses(Glasses *item) {
-    Glasses g = {0};
-    if (!readInt("Введите ID: ", &g.id) || g.id <= 0) return 0;
-    if (!readLine("Введите название очков: ", g.name, sizeof(g.name))) return 0;
-
-    printf("Введите цену (руб.): ");
-    int result = scanf("%lf", &g.price);
-    cleanInputBuffer();
-    if (result != 1 || !(g.price >= 0)) return 0;
-
-    if (!readLine("Введите тип очков: ", g.type, sizeof(g.type))) return 0;
-    *item = g;
-    return 1;
-}
 
