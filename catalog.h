@@ -1,8 +1,6 @@
 #ifndef CATALOG_H
 #define CATALOG_H
 
-#include <stddef.h>
-
 #define DB_FILE "glasses.bin"
 
 typedef struct {
@@ -12,28 +10,30 @@ typedef struct {
     char type[50];
 } Glasses;
 
+typedef struct Node {
+    Glasses item;
+    struct Node *next;
+} Node;
+
 typedef struct {
-    Glasses* items;
+    Node *first;
+    Node *last;
     int n;
 } Catalog;
 
-// Работа с каталогом
-int appendCatalog(Catalog* list, Glasses item);
-Glasses* getGlasses(Catalog* list, int index);
-int delGlasses(Catalog* list, int index);
-void printCatalog(const Catalog* list);
-void searchItem(const Catalog* list, const char* name, const char* type);
-void freeCatalog(Catalog* list);
-
-// Работа с файлами
-int saveToFile(const Catalog* list, const char* filename);
-int loadFromFile(Catalog* list, const char* filename);
-
-// Интерфейс
+int appendCatalog(Catalog *list, Glasses item);
+Node *getGlasses(Catalog *list, int index);
+int delGlasses(Catalog *list, int index);
+void printGlasses(Glasses item, int index);
+void printCatalog(Catalog *list);
+void searchItem(Catalog *list, char name[], char type[]);
+void freeCatalog(Catalog *list);
+int saveToFile(Catalog *list, const char *filename);
+int loadFromFile(Catalog *list, const char *filename);
 void printMenu(void);
 void cleanInputBuffer(void);
-int readLine(const char* prompt, char* buffer, size_t size);
-int readInt(const char* prompt, int* value);
-int readGlasses(Glasses* item);
+int readInt(const char *prompt, int *value);
+int readLine(const char *prompt, char text[], int size);
+int readGlasses(Glasses *item);
 
 #endif
